@@ -1,0 +1,202 @@
+#!/usr/bin/env python3
+import sys
+import random
+
+# First Come, First Serve
+def FCFS(init_pos, requests):
+    """
+    Requests processed in exact order of requests list. 
+    """
+    totalDistance = 0
+    curr_pos = init_pos
+
+    for request in requests:
+        totalDistance += abs(request - curr_pos)
+        curr_pos = request
+
+    return totalDistance
+
+# Shortest Seek Time First
+def SSTF(init_pos, requests):
+    """
+    Minimizes seek time by processing closest request to the current request.
+    """
+    totalDistance = 0
+    curr_pos = init_pos
+
+    while requests:
+        closestRequest = requests[0]
+        minimum = abs(closestRequest - curr_pos)
+        
+        for request in requests:
+            distance = abs(request - curr_pos)
+            if distance < minimum:
+                minimum = distance
+                closestRequest = request
+                
+        totalDistance += minimum
+        curr_pos = closestRequest
+        requests.remove(closestRequest)
+
+    return totalDistance
+
+
+def SCAN(init_pos, sign, requests):
+    """
+    Moves from initial position to MIN/MAX of disk range, serving requests along the way.
+    Then scans back in opposite direction, serving the remaining requests.
+    """
+    totalDistance = 0
+
+    requests.sort()
+    
+    left = [r for r in requests if r < init_pos] # below init_pos
+    right = [r for r in requests if r >= init_pos] # above init_pos
+    
+    left.reverse() # init_pos -> 0 (e.g., 29, 12, 5)
+    
+    if sign == -1:  
+        sequence = left + [0] + right
+    else:
+        sequence = right + [4999] + left
+        
+    current_pos = init_pos
+    for req in sequence:
+        totalDistance += abs(req - current_pos)
+        current_pos = req
+
+    return totalDistance
+
+def C_SCAN(init_pos, sign, requests):
+    """ Scans from initial position to MIN/MAX position. 
+    Then resets to opposite end, to service remaining requests in that direction. """
+    totalDistance = 0
+    requests.sort()
+
+    left = [r for r in requests if r < init_pos]
+    right = [r for r in requests if r >= init_pos]
+    
+    if sign == 1:
+        sequence = right + [4999, 0] + left
+    else:
+        left.reverse()
+        right.reverse()
+        sequence = left + [0, 4999] + right
+        
+    curr_pos = init_pos
+    for req in sequence:
+        totalDistance += abs(req - curr_pos)
+        curr_pos = req
+
+    return totalDistance
+
+def LOOK(init_pos, sign, requests):
+    """ Moves from initial position to last request, serving requests along the way.
+    Then scans back in opposite direction, serving the remaining requests."""
+    totalDistance = 0
+    requests.sort()
+    
+    left = [r for r in requests if r < init_pos]
+    right = [r for r in requests if r >= init_pos]
+    left.reverse()
+
+    if sign == -1:  
+        sequence = left + right
+    else:
+        sequence = right + left
+        
+    curr_pos = init_pos
+    for req in sequence:
+        totalDistance += abs(req - curr_pos)
+        curr_pos = req
+
+    return totalDistance
+
+def C_LOOK(init_pos, sign, requests):
+    """ Scans from initial position to last request in current direction. Then resets, 
+    at the starting request in the opposite direction. """
+    totalDistance = 0
+    requests.sort()
+    
+    left = [r for r in requests if r < init_pos]
+    right = [r for r in requests if r >= init_pos]
+    
+    if sign == 1:
+        sequence = right + left
+    else:
+        left.reverse()
+        right.reverse()
+        sequence = left + right
+        
+    curr_pos = init_pos
+    for req in sequence:
+        totalDistance += abs(req - curr_pos)
+        curr_pos = req
+
+    return totalDistance
+
+def parse_args():
+    if len(sys.argv) < 2 or len(sys.argv) > 3:
+        print("Usage: ./diskSim INITIAL_POSITION [ACCESS_SEQUENCE_FILE]", file=sys.stderr)
+        sys.exit(1)
+
+    init_pos = sys.argv[1]
+    SIGN = -1 if init_pos.startswith('-') else 1
+
+    try:
+        INITIAL_POSITION = abs(int(init_pos))
+        if not (0 <= INITIAL_POSITION <= 4999):
+            raise ValueError
+    except ValueError:
+        print("Error: INITIAL_POSITION must be an integer between -4999 and 4999.", file=sys.stderr)
+        sys.exit(1)
+
+    ACCESS_SEQUENCE_FILE = sys.argv[2] if len(sys.argv) == 3 else None
+    return INITIAL_POSITION, SIGN, ACCESS_SEQUENCE_FILE
+
+
+def load_requests(file_path):
+    if not file_path:
+        return [random.randint(0, 4999) for _ in range(100)]
+
+    requests = []
+    try:
+        with open(file_path, 'r') as f:
+            lines = [line.strip() for line in f if line.strip()]
+            
+        for line in lines:
+            val = int(line)
+            if not (0 <= val <= 4999):
+                print(f"Error: Cylinder {val} out of bounds (0-4999). Terminating.", file=sys.stderr)
+                sys.exit(1)
+            requests.append(val)
+                
+        return requests
+
+    except (FileNotFoundError, ValueError) as e:
+        print(f"Error reading file {file_path}: {e}", file=sys.stderr)
+        sys.exit(1)
+
+
+def main():
+    init_pos, sign, PATH = parse_args()
+    requests = load_requests(PATH)
+
+    FCFS_DIST = FCFS(init_pos, requests[:])
+    SSTF_DIST = SSTF(init_pos, requests[:])
+    SCAN_DIST = SCAN(init_pos, sign, requests[:])
+
+    C_SCAN_DIST= C_SCAN(init_pos, sign, requests[:])
+    LOOK_DIST = LOOK(init_pos, sign, requests[:])
+    C_LOOK_DIST = C_LOOK(init_pos, sign, requests[:])
+
+    print(f"FCFS {FCFS_DIST}")
+    print(f"SSTF {SSTF_DIST}")
+    print(f"SCAN {SCAN_DIST}")
+
+    print(f"C-SCAN {C_SCAN_DIST}")
+    print(f"LOOK {LOOK_DIST}")
+    print(f"C-LOOK {C_LOOK_DIST}")
+
+if __name__ == "__main__":
+    main()
